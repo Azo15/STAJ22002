@@ -743,29 +743,9 @@ function renderPredictionResult(res) {
 
   const predictionText = res.prediction === 1 ? "gelmeme" : "gelme";
 
-  let suggestion = "";
-  let actionButton = "";
-  if (res.risk_color === "success") {
-    suggestion = "Standart randevu sürecine devam edilebilir. Ek müdahale gerekmemektedir.";
-  } else if (res.risk_color === "warning") {
-    suggestion = "SMS hatırlatması yapılması ve randevu günü tekrar aranması önerilir.";
-    actionButton = `
-      <div class="mt-2 text-end">
-        <button class="btn btn-sm btn-warning text-dark border-0" onclick="showToast('🔔 Otomatik SMS hatırlatıcısı sıraya alındı!', 'success')" style="font-size:11px; font-weight:600; border-radius:6px; padding: 4px 10px;">
-          <i class="bi bi-envelope-fill me-1"></i> SMS Gönder
-        </button>
-      </div>`;
-  } else {
-    suggestion = "Randevu günü sabahı hasta aranmalı, alternatif slot planlanmalı ve randevu hatırlatma katmanı artırılmalıdır.";
-    actionButton = `
-      <div class="mt-2 text-end">
-        <button class="btn btn-sm btn-danger border-0" onclick="showToast('📞 Telefon arama talebi poliklinik sekreterlik ekranına yönlendirildi!', 'success')" style="font-size:11px; font-weight:600; border-radius:6px; padding: 4px 10px;">
-          <i class="bi bi-telephone-fill me-1"></i> Arama Planla
-        </button>
-      </div>`;
-  }
+  const suggestion = res.recommendation || "Öneri oluşturulamadı.";
+  const actionButton = "";
 
-  
 // ─── Yeni Tahmini Tabloya Dinamik Ekleme (AJAX) ───────────────────────────
 function addAppointmentToTable(apt) {
   if (!apt) return;
@@ -864,7 +844,7 @@ function addAppointmentToTable(apt) {
 
           <!-- Öneri ve Hızlı Aksiyon -->
           <div class="mt-3 p-3 rounded-3" style="background: rgba(255,255,255,0.6); border: 1px solid rgba(0,0,0,0.08); font-size: 13px;">
-            <div><i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>Öneri:</strong> ${suggestion}</div>
+            <div><i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>Kural tabanlı öneri (risk seviyesine göre):</strong> ${suggestion}</div>
             ${actionButton}
           </div>
         </div>

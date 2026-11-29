@@ -209,13 +209,7 @@
                 border: 1px solid rgba(0,0,0,0.08);
                 font-size: 13px;
             ">
-              {% if prediction_result.risk_color == 'success' %}
-                <i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>Öneri:</strong> Standart randevu sürecine devam edilebilir. Ek müdahale gerekmemektedir.
-              {% elif prediction_result.risk_color == 'warning' %}
-                <i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>Öneri:</strong> SMS hatırlatması yapılması ve randevu günü tekrar aranması önerilir.
-              {% else %}
-                <i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>Öneri:</strong> Randevu günü sabahı hasta aranmalı, alternatif slot planlanmalı ve randevu hatırlatma katmanı artırılmalıdır.
-              {% endif %}
+              <strong>Kural tabanlı öneri:</strong> {{ prediction_result.recommendation }}
             </div>
           </div>
 

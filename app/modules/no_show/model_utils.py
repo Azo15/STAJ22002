@@ -12,6 +12,8 @@ değiştirilmelidir.
 import os
 import pickle
 import logging
+import json
+import hashlib
 import numpy as np
 import pandas as pd
 
@@ -33,11 +35,25 @@ _model_accuracy = None
 def get_model_accuracy():
     """Modelin held-out test seti üzerindeki ölçülmüş doğruluğunu döndürür.
 
-    Gerçek (harici) bir model dosyası yüklendiyse doğruluk bilinmediğinden
-    None döner — arayüz bunu sabit bir sayı uydurmak yerine "Ölçülmedi"
-    olarak göstermelidir.
+    Ölçüm, yalnızca evaluation.json içindeki model SHA-256 özeti mevcut
+    dosyayla eşleşirse yüklenir. Sonuç sentetik demo test setine aittir.
     """
+    global _model_accuracy
+    if _model_accuracy is None:
+        try:
+            metadata = json.loads(_read_evaluation_metadata())
+            with open(MODEL_PATH, "rb") as model_file:
+                digest = hashlib.sha256(model_file.read()).hexdigest()
+            if metadata["model_sha256"] == digest:
+                _model_accuracy = metadata["accuracy"]
+        except (OSError, ValueError, KeyError):
+            pass
     return _model_accuracy
+
+
+def _read_evaluation_metadata():
+    with open(os.path.join(os.path.dirname(MODEL_PATH), "evaluation.json"), encoding="utf-8") as f:
+        return f.read()
 
 
 def _build_fallback_model():
@@ -106,11 +122,41 @@ def _build_fallback_model():
         _model_accuracy = accuracy_score(y_test, model.predict(X_test))
         logger.info(f"Yedek model test doğruluğu: {_model_accuracy:.3f}")
 
+        # Eğitim verisi ve ayrımını denetlenebilir şekilde sakla.
+        columns = ["age", "scholarship", "hipertension", "diabetes", "alcoholism",
+                   "handcap", "sms_received", "days_waiting", "previous_noshow"]
+        from sklearn.metrics import precision_score, recall_score, f1_score, confusion_matrix
+        indices = np.arange(n_samples)
+        train_indices, test_indices = train_test_split(
+            indices, test_size=0.2, random_state=42, stratify=y)
+        dataset = pd.DataFrame(X, columns=columns)
+        dataset["no_show"] = y
+        dataset["split"] = "train"
+        dataset.loc[test_indices, "split"] = "test"
+        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+        dataset.to_csv(os.path.join(os.path.dirname(MODEL_PATH), "synthetic_dataset.csv"), index=False)
+
         # Modeli kaydet
         os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
         with open(MODEL_PATH, "wb") as f:
             pickle.dump(model, f)
 
+        predictions = model.predict(X_test)
+        with open(MODEL_PATH, "rb") as model_file:
+            digest = hashlib.sha256(model_file.read()).hexdigest()
+        metadata = {
+            "source": "synthetic_demo", "seed": 42, "rows": n_samples,
+            "train_rows": len(X_train), "test_rows": len(X_test),
+            "accuracy": float(_model_accuracy),
+            "precision": float(precision_score(y_test, predictions, zero_division=0)),
+            "recall": float(recall_score(y_test, predictions, zero_division=0)),
+            "f1": float(f1_score(y_test, predictions, zero_division=0)),
+            "confusion_matrix": confusion_matrix(y_test, predictions).tolist(),
+            "model_sha256": digest,
+            "note": "Sentetik kurallardan üretilen etiketler; gerçek hasta başarısı değildir.",
+        }
+        with open(os.path.join(os.path.dirname(MODEL_PATH), "evaluation.json"), "w", encoding="utf-8") as f:
+            json.dump(metadata, f, ensure_ascii=False, indent=2)
         logger.info(f"Yedek model oluşturuldu ve kaydedildi: {MODEL_PATH}")
         return model
 
@@ -170,6 +216,22 @@ def prepare_features(form_data: dict) -> np.ndarray:
     return np.array(features).reshape(1, -1)
 
 
+def build_recommendation(form_data, risk_score):
+    """Model metni değil; risk ve girilen bilgilere bağlı operasyon kuralları."""
+    actions = []
+    if risk_score <= 30:
+        actions.append("Standart randevu takibi önerilir.")
+    else:
+        actions.append("Personelin randevu teyidi için hastayla iletişime geçmesi önerilir.")
+    if float(form_data.get("sms_received", 0)) == 0:
+        actions.append("SMS hatırlatması gönderilmemiş; personel tarafından gönderilmesi değerlendirilebilir.")
+    if float(form_data.get("days_waiting", 0)) > 30:
+        actions.append("Bekleme süresi 30 günü aşıyor; randevu tarihi yeniden teyit edilebilir.")
+    if float(form_data.get("previous_noshow", 0)) > 0:
+        actions.append("Önceki gelmeme kaydı nedeniyle katılım engelleri sorulabilir.")
+    return " ".join(actions)
+
+
 def predict_no_show(form_data: dict) -> dict:
     """
     Randevu kaçırma tahminini döndürür.
@@ -217,4 +279,7 @@ def predict_no_show(form_data: dict) -> dict:
         "risk_score": risk_score,
         "risk_level": risk_level,
         "risk_color": risk_color,
+        "recommendation": build_recommendation(form_data, risk_score),
+        "recommendation_source": "Kural tabanlı: risk, SMS, bekleme süresi ve geçmiş kayıtlar",
+
     }
