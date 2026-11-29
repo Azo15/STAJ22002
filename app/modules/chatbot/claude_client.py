@@ -64,6 +64,17 @@ def _get_provider():
     anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "")
     groq_key = os.environ.get("GROQ_API_KEY", "")
 
+    preferred = "groq"
+    try:
+        settings_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "instance", "settings.json")
+        with open(settings_path, encoding="utf-8") as f:
+            preferred = json.load(f).get("default_provider", "groq")
+    except (OSError, ValueError):
+        pass
+    if preferred == "groq" and groq_key and groq_key != "your_groq_api_key_here":
+        from groq import Groq
+        return "groq", Groq(api_key=groq_key), "qwen/qwen3.8-27b"
+
     if anthropic_key and anthropic_key != "your_anthropic_api_key_here":
         try:
             import anthropic
