@@ -28,3 +28,6 @@ env/
 # İşletim sistemi dosyaları
 .DS_Store
 Thumbs.db
+
+# Local development server logs
+instance/*.log
