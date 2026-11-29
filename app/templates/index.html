@@ -112,7 +112,7 @@
         <div class="stat-card-label">AI Model Doğruluğu</div>
         <div class="stat-card-delta" style="color:var(--text-muted);">
           {% if stats.ai_accuracy is not none %}
-            <i class="bi bi-info-circle"></i> Test seti ölçümü
+            <i class="bi bi-info-circle"></i> Sentetik demo test seti
           {% else %}
             <i class="bi bi-dash-circle"></i> Ölçülmedi
           {% endif %}
@@ -132,7 +132,7 @@
           <div class="stat-card-value" style="color:#ef4444;">{{ stats.open_tickets }}</div>
           <div class="stat-card-label">Açık IT Ticket</div>
           <div class="stat-card-delta" style="color:#f59e0b;">
-            <i class="bi bi-clock"></i> Ortalama yanıt: 23dk
+            <i class="bi bi-clock"></i> Yanıt süresi ölçülmüyor
           </div>
         </div>
       </div>
@@ -150,7 +150,7 @@
           <div class="stat-card-value" style="color:#22c55e;">{{ stats.resolved_tickets }}</div>
           <div class="stat-card-label">Çözülen Ticket</div>
           <div class="stat-card-delta" style="color:#22c55e;">
-            <i class="bi bi-arrow-up"></i> Bu ay
+            <i class="bi bi-arrow-up"></i> Tüm kayıtlar
           </div>
         </div>
       </div>
@@ -260,8 +260,8 @@
             <div style="font-size:11px; color:var(--text-secondary);">Çözülen Talep</div>
           </div>
           <div style="text-align:center; padding:10px 14px; background:#fff7ed; border-radius:8px; flex:1;">
-            <div style="font-size:22px; font-weight:800; color:#f59e0b; font-family:'Outfit',sans-serif;">23dk</div>
-            <div style="font-size:11px; color:var(--text-secondary);">Ort. Yanıt Süresi</div>
+            <div style="font-size:22px; font-weight:800; color:#f59e0b; font-family:'Outfit',sans-serif;">—</div>
+            <div style="font-size:11px; color:var(--text-secondary);">Yanıt süresi ölçülmedi</div>
           </div>
           <div style="text-align:center; padding:10px 14px; background:#fef2f2; border-radius:8px; flex:1;">
             <div style="font-size:22px; font-weight:800; color:#ef4444; font-family:'Outfit',sans-serif;">

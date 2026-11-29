@@ -4,6 +4,7 @@ app/main_routes.py — Ana Sayfa, Ayarlar, Kullanıcı Yönetimi ve Raporlar rot
 
 import os
 import json
+from datetime import datetime, timedelta
 from functools import wraps
 
 from flask import (
@@ -277,7 +278,20 @@ def reports():
         "high_risk": Appointment.query.filter_by(risk_color="danger").count(),
     }
 
-    return render_template("reports.html",
+    today = datetime.utcnow().date()
+    days = [today - timedelta(days=i) for i in range(6, -1, -1)]
+    counts = {day: 0 for day in days}
+    for appointment in Appointment.query.filter(
+        Appointment.date_created >= datetime.combine(days[0], datetime.min.time()),
+        Appointment.prediction == 1,
+    ).all():
+        day = appointment.date_created.date()
+        if day in counts:
+            counts[day] += 1
+    trend = {"labels": [day.strftime("%d.%m") for day in days],
+             "values": [counts[day] for day in days]}
+
+    return render_template("reports.html", trend=trend,
                            ticket_stats={"open": open_t, "resolved": resolved_t, "total": open_t + resolved_t},
                            categories=categories,
                            no_show_stats=no_show_stats)

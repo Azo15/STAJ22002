@@ -144,7 +144,7 @@
       <div class="card-header-modern">
         <span class="card-title-modern">
           <i class="bi bi-graph-up-arrow" style="color:#a855f7;"></i>
-          Haftalık Kaçırılan Randevu Trendi
+          Son 7 Gün: Gelmeme Sınıfındaki Tahminler (UTC)
         </span>
       </div>
       <div class="card-body p-4" style="min-height:320px;">
@@ -231,15 +231,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // 4. Haftalık Randevu Kaçırma Eğilimi (Mock verilerle trend çizelgesi)
+  // 4. Veritabanındaki tahmin kayıtları; gerçekleşmiş devamsızlık değildir.
   const ctxTrend = document.getElementById('chartTrend').getContext('2d');
   new Chart(ctxTrend, {
     type: 'line',
     data: {
-      labels: ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'],
+      labels: {{ trend.labels | tojson }},
       datasets: [{
-        label: 'Gerçekleşmeyen Randevu',
-        data: [12, 19, 11, 15, 23, 8, 4],
+        label: 'Gelmeme sınıfındaki tahmin sayısı',
+        data: {{ trend["values"] | tojson }},
         borderColor: '#a855f7',
         backgroundColor: 'rgba(168, 85, 247, 0.1)',
         fill: true,
