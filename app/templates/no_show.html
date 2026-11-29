@@ -12,13 +12,13 @@
       Randevu Kaçırma <span class="text-gradient">Risk Analizi</span>
     </h1>
     <p class="page-header-subtitle">
-      LightGBM modeli ile hastalara göre randevu kaçırma olasılığı tahmin edin.
+      {{ "Örnek randevular için önceden hesaplanmış LightGBM sonuçlarını inceleyin." if demo else "LightGBM modeli ile hastalara göre randevu kaçırma olasılığı tahmin edin." }}
     </p>
   </div>
   <div>
     <span class="badge rounded-pill fw-semibold px-3 py-2" 
           style="background:#dcfce7; color:#15803d; font-size:12px;">
-      <i class="bi bi-cpu me-1"></i> Model Aktif
+      <i class="bi bi-cpu me-1"></i> {{ "Hazır Sonuçlar" if demo else "Model Aktif" }}
     </span>
   </div>
 </div>
@@ -33,12 +33,25 @@
       <div class="card-header-modern">
         <span class="card-title-modern">
           <i class="bi bi-search" style="color:var(--primary);"></i>
-          Yeni Tahmin Yap
+          {{ "Örnek Randevu Seç" if demo else "Yeni Tahmin Yap" }}
         </span>
       </div>
       <div class="card-body-modern">
+        {% if demo %}
+          <div class="list-group">
+          {% for sample in high_risk_appointments %}
+            <a class="list-group-item list-group-item-action{% if sample.id == selected_id %} active{% endif %}"
+               href="{{ './' if sample.id == 1 else './ornek-' ~ sample.id ~ '.html' }}"
+               {% if sample.id == selected_id %}aria-current="page"{% endif %}>
+              {{ sample.patient_name }} · {{ sample.poliklinik }}
+            </a>
+          {% endfor %}
+          </div>
+          <p class="small text-muted mt-3 mb-1">Yeni tahmin bu demoda kapalıdır.</p>
+        {% endif %}
         <form method="POST" action="{{ url_for('no_show.predict') }}" id="predict-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset {% if demo %}disabled{% endif %}>
+          {% if not demo %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
 
           <!-- Hasta Adı (opsiyonel — kalıcı kayıt ve dashboard listesi için) -->
           <div class="mb-3">
@@ -155,6 +168,7 @@
           <button type="submit" class="btn-primary-modern w-100 justify-content-center">
             <i class="bi bi-cpu"></i> Riski Tahmin Et
           </button>
+          </fieldset>
         </form>
       </div>
     </div>
@@ -328,7 +342,7 @@
       <div style="padding:14px 24px; border-top:1px solid var(--border);
                   font-size:12px; color:var(--text-muted);">
         <i class="bi bi-info-circle me-1"></i>
-        Bu liste, bu sistem üzerinden gerçekten çalıştırılan model tahminlerinden oluşur ve kalıcı olarak saklanır.
+        {{ "Bu tablo yalnızca sentetik örnekleri içerir." if demo else "Bu liste, bu sistem üzerinden gerçekten çalıştırılan model tahminlerinden oluşur ve kalıcı olarak saklanır." }}
       </div>
     </div>
 
