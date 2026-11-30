@@ -741,10 +741,45 @@ function renderPredictionResult(res) {
     statusIcon = '<i class="bi bi-exclamation-octagon-fill text-danger"></i>';
   }
 
-  const predictionText = res.prediction === 1 ? "gelmeme" : "gelme";
-
-  const suggestion = res.recommendation || "Öneri oluşturulamadı.";
+  const suggestion = escapeHtml(res.recommendation || "Öneri oluşturulamadı.");
+  const adviceSource = escapeHtml(res.recommendation_source || "Kural tabanlı öneri");
   const actionButton = "";
+
+
+  container.innerHTML = `
+    <div class="prediction-result-card ${res.risk_color} mb-4 animate-in" id="prediction-result" style="animation: slideInRight 0.3s ease;">
+      <div class="d-flex align-items-center gap-4 flex-wrap">
+        <!-- Risk Dairesi -->
+        <div class="risk-score-circle ${res.risk_color}">
+          <div class="risk-score-value">%${res.risk_score}</div>
+          <div class="risk-score-unit">Risk</div>
+        </div>
+
+        <!-- Detaylar -->
+        <div class="flex-grow-1">
+          <h4 style="font-family:'Outfit',sans-serif; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+            ${statusIcon} ${statusText}
+          </h4>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
+            Sentetik demo modelinin tahmini; gerçek hasta olasılığı olarak doğrulanmamıştır.
+            Risk Skoru: <strong>${res.risk_score}%</strong>
+          </p>
+
+          <!-- Risk Bar -->
+          <div class="risk-bar-container" style="max-width:400px;">
+            <div class="risk-bar ${res.risk_color}" style="width: ${res.risk_score}%; transition: width 0.8s cubic-bezier(0.1, 0.8, 0.25, 1);"></div>
+          </div>
+
+          <!-- Öneri ve Hızlı Aksiyon -->
+          <div class="mt-3 p-3 rounded-3" style="background: rgba(255,255,255,0.6); border: 1px solid rgba(0,0,0,0.08); font-size: 13px;">
+            <div><i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>${adviceSource}:</strong><div style="white-space:pre-line">${suggestion}</div></div>
+            ${actionButton}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 // ─── Yeni Tahmini Tabloya Dinamik Ekleme (AJAX) ───────────────────────────
 function addAppointmentToTable(apt) {
@@ -764,9 +799,9 @@ function addAppointmentToTable(apt) {
   tr.style.animation = "slideInRight 0.3s ease";
 
   let riskPill = "";
-  if (apt.risk_score >= 80) {
+  if (apt.risk_score > 70) {
     riskPill = `<span class="risk-score-pill" style="background:#fee2e2; color:#b91c1c; display:inline-flex; align-items:center; gap:4px;"><i class="bi bi-exclamation-circle-fill"></i> %${apt.risk_score}</span>`;
-  } else if (apt.risk_score >= 70) {
+  } else if (apt.risk_score > 30) {
     riskPill = `<span class="risk-score-pill" style="background:#fff3cd; color:#92400e; display:inline-flex; align-items:center; gap:4px;"><i class="bi bi-exclamation-circle-fill"></i> %${apt.risk_score}</span>`;
   } else {
     riskPill = `<span class="risk-score-pill" style="background:#dcfce7; color:#15803d; display:inline-flex; align-items:center; gap:4px;">%${apt.risk_score}</span>`;
@@ -816,41 +851,6 @@ function addAppointmentToTable(apt) {
     const current = tbody.querySelectorAll("tr").length;
     countBadge.textContent = `${current} Kayıt`;
   }
-}
-
-  container.innerHTML = `
-    <div class="prediction-result-card ${res.risk_color} mb-4 animate-in" id="prediction-result" style="animation: slideInRight 0.3s ease;">
-      <div class="d-flex align-items-center gap-4 flex-wrap">
-        <!-- Risk Dairesi -->
-        <div class="risk-score-circle ${res.risk_color}">
-          <div class="risk-score-value">%${res.risk_score}</div>
-          <div class="risk-score-unit">Risk</div>
-        </div>
-
-        <!-- Detaylar -->
-        <div class="flex-grow-1">
-          <h4 style="font-family:'Outfit',sans-serif; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-            ${statusIcon} ${statusText}
-          </h4>
-          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
-            Tahmin: Bu hastanın randevuya <strong>${predictionText}</strong> olasılığı yüksektir.
-            Risk Skoru: <strong>${res.risk_score}%</strong>
-          </p>
-
-          <!-- Risk Bar -->
-          <div class="risk-bar-container" style="max-width:400px;">
-            <div class="risk-bar ${res.risk_color}" style="width: ${res.risk_score}%; transition: width 0.8s cubic-bezier(0.1, 0.8, 0.25, 1);"></div>
-          </div>
-
-          <!-- Öneri ve Hızlı Aksiyon -->
-          <div class="mt-3 p-3 rounded-3" style="background: rgba(255,255,255,0.6); border: 1px solid rgba(0,0,0,0.08); font-size: 13px;">
-            <div><i class="bi bi-lightbulb-fill text-warning me-1"></i> <strong>Kural tabanlı öneri (risk seviyesine göre):</strong> ${suggestion}</div>
-            ${actionButton}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
 }
 
 // ─── Sohbet Geçmişini Sıfırlama (AJAX) ──────────────────────────────────────
@@ -1134,6 +1134,7 @@ document.addEventListener("DOMContentLoaded", () => {
         data[cb] = formData.has(cb) ? parseInt(formData.get(cb)) : 0;
       });
 
+      let predictionReceived = false;
       try {
         const response = await fetch("/no-show/predict", {
           method: "POST",
@@ -1141,20 +1142,31 @@ document.addEventListener("DOMContentLoaded", () => {
           body: JSON.stringify(data)
         });
 
+        if (!response.ok) {
+          showToast(response.status === 400
+            ? "Form doğrulanamadı. Sayfayı yenileyip bilgileri kontrol edin."
+            : "Sunucu tahmini işleyemedi. Lütfen tekrar deneyin.", "error");
+          return;
+        }
         const res = await response.json();
 
-        if (res && res.risk_score !== undefined) {
+        if (res && !res.error && res.risk_score !== undefined) {
+          predictionReceived = true;
           renderPredictionResult(res);
           if (res.appointment) {
             addAppointmentToTable(res.appointment);
           }
-          showToast("No-Show risk olasılığı hesaplandı ve geçmişe eklendi.", "success");
+          showToast(res.appointment
+            ? "Tahmin hesaplandı ve geçmişe eklendi."
+            : "Tahmin hesaplandı ancak geçmişe kaydedilemedi.", res.appointment ? "success" : "warning");
         } else {
           showToast("Tahmin hesaplanırken hata oluştu.", "error");
         }
       } catch (error) {
         console.error("Tahmin Hatası:", error);
-        showToast("Sunucuyla bağlantı kurulamadı.", "error");
+        showToast(predictionReceived
+          ? "Tahmin alındı ancak ekran güncellenemedi. Sayfayı yenileyip geçmişi kontrol edin."
+          : "Tahmin yanıtı alınamadı. Bağlantıyı kontrol edip sayfayı yenileyin.", "error");
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerHTML = origBtnText;

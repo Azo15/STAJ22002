@@ -12,7 +12,7 @@
       Randevu Kaçırma <span class="text-gradient">Risk Analizi</span>
     </h1>
     <p class="page-header-subtitle">
-      {{ "Örnek randevular için önceden hesaplanmış LightGBM sonuçlarını inceleyin." if demo else "LightGBM modeli ile hastalara göre randevu kaçırma olasılığı tahmin edin." }}
+      {{ "Örnek randevular için önceden hesaplanmış LightGBM sonuçlarını inceleyin." if demo else "Sentetik demo modeliyle örnek risk tahmini. Gerçek hasta olasılığı olarak doğrulanmamıştır." }}
     </p>
   </div>
   <div>
@@ -204,9 +204,7 @@
               {% endif %}
             </h4>
             <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
-              Tahmin: Bu hastanın randevuya 
-              <strong>{% if prediction_result.prediction == 1 %}gelmeme{% else %}gelme{% endif %}</strong>
-              olasılığı yüksektir.
+              Sentetik demo modelinin tahmini; gerçek hasta olasılığı olarak doğrulanmamıştır.
               Risk Skoru: <strong>{{ prediction_result.risk_score }}%</strong>
             </p>
 
@@ -223,7 +221,8 @@
                 border: 1px solid rgba(0,0,0,0.08);
                 font-size: 13px;
             ">
-              <strong>Kural tabanlı öneri:</strong> {{ prediction_result.recommendation }}
+              <strong>{{ prediction_result.recommendation_source }}:</strong>
+              <div style="white-space:pre-line">{{ prediction_result.recommendation }}</div>
             </div>
           </div>
 
@@ -295,11 +294,11 @@
                 </span>
               </td>
               <td>
-                {% if apt.risk_score >= 80 %}
+                {% if apt.risk_score > 70 %}
                   <span class="risk-score-pill" style="background:#fee2e2; color:#b91c1c; display:inline-flex; align-items:center; gap:4px;">
                     <i class="bi bi-exclamation-circle-fill"></i> %{{ apt.risk_score }}
                   </span>
-                {% elif apt.risk_score >= 70 %}
+                {% elif apt.risk_score > 30 %}
                   <span class="risk-score-pill" style="background:#fff3cd; color:#92400e; display:inline-flex; align-items:center; gap:4px;">
                     <i class="bi bi-exclamation-circle-fill"></i> %{{ apt.risk_score }}
                   </span>
@@ -342,7 +341,7 @@
       <div style="padding:14px 24px; border-top:1px solid var(--border);
                   font-size:12px; color:var(--text-muted);">
         <i class="bi bi-info-circle me-1"></i>
-        {{ "Bu tablo yalnızca sentetik örnekleri içerir." if demo else "Bu liste, bu sistem üzerinden gerçekten çalıştırılan model tahminlerinden oluşur ve kalıcı olarak saklanır." }}
+        {{ "Bu tablo yalnızca sentetik örnekleri içerir." if demo else "Bu liste önceki model sürümlerinin tahminlerini de içerir. Güncel model için yeni tahmin oluşturun." }}
       </div>
     </div>
 
