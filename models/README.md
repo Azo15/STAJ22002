@@ -36,7 +36,15 @@ Brier yaklaşık 0.1246; sabit olasılık tabanı yaklaşık 0.1635 (küçük da
 Tüm metrikler, kalibrasyon dilimleri, girdi aralıkları ve model SHA-256 özeti `evaluation.json` içindedir.
 Accuracy tek başına yeterli değildir. Bunlar sentetik test ölçümleridir, gerçek hasta başarısı değildir.
 
-Eski modeller `archive/` altında yerel yedeklenir. Veritabanındaki eski tahminler tekrar hesaplanmaz;
+## Kullanılan dosyalar
+
+- `lightgbm_model.pkl`: uygulamanın yüklediği güncel v3 model.
+- `synthetic_dataset.csv`: güncel modelin 60.000 satırlık eğitim/kalibrasyon/test verisi.
+- `evaluation.json`: bu modelin özeti, metrikleri ve doğrulama hash'i.
+- `README.md`: veri üretimi ve model açıklamaları.
+
+Eski model/veri kopyaları temizlendi; gerekirse Git geçmişinden alınabilir.
+Veritabanındaki eski tahminler tekrar hesaplanmaz;
 önceki sürüm sonuçlarıyla güncel sonuçlar farklı olabilir. Yeni model için yeniden tahmin oluşturun.
 Canlı operasyon önerileri harici LLM'den gelir; API başarısızsa kural tabanlı yedek kullanılır.
 LLM LightGBM skorunu değiştirmez. Statik demo dışa aktarımı yalnızca kural tabanlı önerileri kullanır.
