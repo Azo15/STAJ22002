@@ -1,15 +1,42 @@
-# Model ve veri kaynağı
+# Sentetik no-show demo modeli — v3
 
-Mevcut model sentetik demo verisinden yeniden eğitilmiştir. Gerçek hasta verisi kullanılmamıştır.
+Bu model gerçek hasta verisiyle eğitilmedi. Gerçek hasta olasılığı veya klinik doğrulama iddiası yoktur.
 
-- `synthetic_dataset.csv`: 5000 kayıt, 9 girdi, `no_show` etiketi ve `split` (train/test).
-- Eğitim: 4000 kayıt. Test: 1000 kayıt. Seed: 42, stratified %80/%20 ayrım.
-- `evaluation.json`: accuracy, precision, recall, F1, confusion matrix ve model SHA-256 özeti.
-- `archive/original_lightgbm_model.pkl`: değiştirilmeden önceki model; eğitim kaynağı doğrulanamadı.
+## Tekrarlanabilir veri ve eğitim
 
-Veri üretimi ve eğitim: `app/modules/no_show/model_utils.py` içindeki `_build_fallback_model()`.
-Etiketler bekleme süresi, SMS, sosyal yardım, önceki gelmeme ve yaş kurallarına rastgele gürültü eklenerek oluşturulur. Bu nedenle test başarısı gerçek hastalara genellenemez. Testte çoğunluk sınıfı 894/1000 olduğundan yalnızca accuracy yeterli değildir; diğer metrikler değerlendirme dosyasındadır.
+Kod: `app/modules/no_show/training.py`, `generate_dataset()` ve `train_synthetic_model()`.
+Seed 42; toplam 60.000 kayıt: 36.000 eğitim, 12.000 olasılık kalibrasyonu, 12.000 bağımsız test.
+`synthetic_dataset.csv` içinde 9 özellik, `no_show` etiketi ve ayrık `split` alanı bulunur.
 
-Doğruluk uygulama yeniden başlatılınca dosyadan okunur, model özeti eşleşmezse gösterilmez.
-Eski veritabanı tahminleri önceki modele ait olabilir; yeniden hesaplanmadı.
-Öneriler LLM çıktısı değildir; risk ve form alanlarına bağlı backend kurallarıdır.
+Yaş beta dağılımı ve uç yaş örnekleri; bekleme üstel dağılım ve 0–365 gün kuyruğu;
+önceki gelmeme negatif binom dağılımı ve 0–20 tam aralık örneklerinden üretilir.
+Hipertansiyon/diyabet olasılıkları simülasyonda yaşla ilişkilidir. Bunlar ölçülmüş hastane dağılımları değildir.
+
+Etiket olasılığı sigmoid(-2.55 + 0.31*geçmiş + 0.65*log(1+bekleme/14)
+-0.50*SMS +0.25*(15<=yaş<=35) + Normal(0,0.55)) varsayımıyla üretilir.
+Her kayıt Bernoulli örneklemesiyle gelir/gelmez etiketi alır. Etikette eşik kuralı kullanılmaz.
+Sağlık durumlarına, engelliliğe ve sosyal yardıma doğrudan keyfî risk cezası verilmez.
+Dolayısıyla her kutucuğun her vakada sonucu değiştirmesi beklenmez.
+
+Literatür yalnızca değişken seçiminde yönlendiricidir:
+https://doi.org/10.1016/j.healthpol.2018.02.002
+Bekleme ve geçmiş devamsızlık sık incelenen etkenlerdir. Yukarıdaki katsayılar bu çalışmadan
+alınmamıştır; simülasyon varsayımıdır. Gerçeğe benzer veri üretmek doğrulanmış gerçek veri üretmek değildir.
+
+LightGBM'de geçmiş ve bekleme için artan, SMS için azalan monotonluk varsayımı kullanılır.
+Bu bir tasarım varsayımıdır; SMS'in nedensel etkisini kanıtlamaz.
+Olasılıklar yalnızca ayrı sentetik kalibrasyon bölümünde sigmoid yöntemiyle kalibre edilir.
+Test bölümü eğitim/kalibrasyona katılmaz. Gerçek dünyada kalibrasyon bilinmiyor.
+
+## Ölçümler
+
+Test doğruluğu: %84.19; çoğunluk sınıfı tabanı: %79.42.
+ROC-AUC yaklaşık 0.760; recall yaklaşık %32.35.
+Brier yaklaşık 0.1246; sabit olasılık tabanı yaklaşık 0.1635 (küçük daha iyi).
+Tüm metrikler, kalibrasyon dilimleri, girdi aralıkları ve model SHA-256 özeti `evaluation.json` içindedir.
+Accuracy tek başına yeterli değildir. Bunlar sentetik test ölçümleridir, gerçek hasta başarısı değildir.
+
+Eski modeller `archive/` altında yerel yedeklenir. Veritabanındaki eski tahminler tekrar hesaplanmaz;
+önceki sürüm sonuçlarıyla güncel sonuçlar farklı olabilir. Yeni model için yeniden tahmin oluşturun.
+Canlı operasyon önerileri harici LLM'den gelir; API başarısızsa kural tabanlı yedek kullanılır.
+LLM LightGBM skorunu değiştirmez. Statik demo dışa aktarımı yalnızca kural tabanlı önerileri kullanır.

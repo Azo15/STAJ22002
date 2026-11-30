@@ -57,111 +57,15 @@ def _read_evaluation_metadata():
 
 
 def _build_fallback_model():
-    """
-    Gerçek model dosyası yoksa gerçekçi bir yedek LightGBM modeli oluşturur.
-    Bu fonksiyon yalnızca geliştirme/demo ortamı içindir.
-    """
+    """Create a documented synthetic demo with separate calibration/test data."""
     global _model_accuracy
     try:
-        import lightgbm as lgb
-        from sklearn.model_selection import train_test_split
-        from sklearn.metrics import accuracy_score
-
-        logger.warning("Gerçek model bulunamadı — yedek demo modeli oluşturuluyor.")
-
-        # Sentetik eğitim verisi oluştur (gerçek veri dağılımlarına yakın)
-        np.random.seed(42)
-        n_samples = 5000
-
-        # Özellikler: age, scholarship, hipertension, diabetes, alcoholism,
-        # handcap, sms_received, days_waiting, previous_noshow_count
-        age = np.random.randint(0, 95, n_samples).astype(float)
-        scholarship = np.random.binomial(1, 0.25, n_samples).astype(float)
-        hipertension = np.random.binomial(1, 0.20, n_samples).astype(float)
-        diabetes = np.random.binomial(1, 0.07, n_samples).astype(float)
-        alcoholism = np.random.binomial(1, 0.03, n_samples).astype(float)
-        handcap = np.random.binomial(1, 0.02, n_samples).astype(float)
-        sms_received = np.random.binomial(1, 0.32, n_samples).astype(float)
-        days_waiting = np.random.randint(0, 180, n_samples).astype(float)
-        previous_noshow = np.random.randint(0, 5, n_samples).astype(float)
-
-        X = np.column_stack([
-            age, scholarship, hipertension, diabetes,
-            alcoholism, handcap, sms_received, days_waiting, previous_noshow
-        ])
-
-        # Gerçekçi etiket üretimi (mantıksal kural bazlı)
-        noshow_prob = (
-            0.15
-            + 0.12 * (days_waiting > 30)
-            + 0.08 * (sms_received == 0)
-            + 0.10 * (scholarship == 1)
-            + 0.15 * (previous_noshow > 1)
-            - 0.05 * (age > 60)
-            + np.random.normal(0, 0.05, n_samples)
-        )
-        noshow_prob = np.clip(noshow_prob, 0, 1)
-        y = (noshow_prob > 0.25).astype(int)
-
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
-        )
-
-        # LightGBM modelini eğit
-        model = lgb.LGBMClassifier(
-            n_estimators=100,
-            learning_rate=0.1,
-            max_depth=6,
-            num_leaves=31,
-            random_state=42,
-            verbose=-1,
-        )
-        model.fit(X_train, y_train)
-
-        # Held-out test seti üzerinde gerçek doğruluk ölçümü
-        _model_accuracy = accuracy_score(y_test, model.predict(X_test))
-        logger.info(f"Yedek model test doğruluğu: {_model_accuracy:.3f}")
-
-        # Eğitim verisi ve ayrımını denetlenebilir şekilde sakla.
-        columns = ["age", "scholarship", "hipertension", "diabetes", "alcoholism",
-                   "handcap", "sms_received", "days_waiting", "previous_noshow"]
-        from sklearn.metrics import precision_score, recall_score, f1_score, confusion_matrix
-        indices = np.arange(n_samples)
-        train_indices, test_indices = train_test_split(
-            indices, test_size=0.2, random_state=42, stratify=y)
-        dataset = pd.DataFrame(X, columns=columns)
-        dataset["no_show"] = y
-        dataset["split"] = "train"
-        dataset.loc[test_indices, "split"] = "test"
-        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
-        dataset.to_csv(os.path.join(os.path.dirname(MODEL_PATH), "synthetic_dataset.csv"), index=False)
-
-        # Modeli kaydet
-        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
-        with open(MODEL_PATH, "wb") as f:
-            pickle.dump(model, f)
-
-        predictions = model.predict(X_test)
-        with open(MODEL_PATH, "rb") as model_file:
-            digest = hashlib.sha256(model_file.read()).hexdigest()
-        metadata = {
-            "source": "synthetic_demo", "seed": 42, "rows": n_samples,
-            "train_rows": len(X_train), "test_rows": len(X_test),
-            "accuracy": float(_model_accuracy),
-            "precision": float(precision_score(y_test, predictions, zero_division=0)),
-            "recall": float(recall_score(y_test, predictions, zero_division=0)),
-            "f1": float(f1_score(y_test, predictions, zero_division=0)),
-            "confusion_matrix": confusion_matrix(y_test, predictions).tolist(),
-            "model_sha256": digest,
-            "note": "Sentetik kurallardan üretilen etiketler; gerçek hasta başarısı değildir.",
-        }
-        with open(os.path.join(os.path.dirname(MODEL_PATH), "evaluation.json"), "w", encoding="utf-8") as f:
-            json.dump(metadata, f, ensure_ascii=False, indent=2)
-        logger.info(f"Yedek model oluşturuldu ve kaydedildi: {MODEL_PATH}")
+        from .training import train_synthetic_model
+        model, metadata = train_synthetic_model(MODEL_PATH)
+        _model_accuracy = metadata["accuracy"]
         return model
-
-    except Exception as e:
-        logger.error(f"Yedek model oluşturulamadı: {e}")
+    except Exception:
+        logger.exception("Sentetik model eğitilemedi.")
         return None
 
 
@@ -213,7 +117,8 @@ def prepare_features(form_data: dict) -> np.ndarray:
         float(form_data.get("days_waiting", 0)),
         float(form_data.get("previous_noshow", 0)),
     ]
-    return np.array(features).reshape(1, -1)
+    from .training import FEATURES
+    return pd.DataFrame([features], columns=FEATURES)
 
 
 def build_recommendation(form_data, risk_score):
