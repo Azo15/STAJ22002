@@ -31,3 +31,6 @@ Thumbs.db
 
 # Local development server logs
 instance/*.log
+
+# Test runner cache
+.pytest_cache/
