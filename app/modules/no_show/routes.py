@@ -9,6 +9,7 @@ import logging
 from flask import render_template, request, jsonify, session
 from . import no_show_bp
 from .model_utils import predict_no_show
+from .recommendations import enrich_recommendation
 from ...database import db, Appointment
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,15 @@ def predict():
     else:
         form_data = request.form.to_dict()
 
-    result = predict_no_show(form_data)
+    try:
+        for field, maximum in (("age", 120), ("days_waiting", 365), ("previous_noshow", 20)):
+            value = float(form_data.get(field, 0))
+            if not value.is_integer() or not 0 <= value <= maximum:
+                raise ValueError("Desteklenen aralık dışında")
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "Yaş 0–120, bekleme 0–365 ve önceki gelmeme 0–20 aralığında tam sayı olmalıdır."}), 400
+
+    result = enrich_recommendation(form_data, predict_no_show(form_data))
     saved_apt = _save_appointment(form_data, result)
 
     if request.is_json:
